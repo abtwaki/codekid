@@ -1,0 +1,596 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+} from "react-native";
+import { courseCatalog } from "../data/courseCatalog";
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#fff",
+    padding: 20,
+  },
+  header: {
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: "#1e293b",
+    marginBottom: 8,
+  },
+  description: {
+    fontSize: 16,
+    color: "#64748b",
+    marginBottom: 16,
+  },
+  content: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: "#374151",
+    marginBottom: 32,
+  },
+  exercise: {
+    backgroundColor: "#F0F4FF",
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 24,
+  },
+  exerciseTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1e293b",
+    marginBottom: 12,
+  },
+  exerciseInstructions: {
+    fontSize: 16,
+    color: "#64748b",
+    marginBottom: 16,
+  },
+  option: {
+    backgroundColor: "#fff",
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 2,
+    borderColor: "#e2e8f0",
+  },
+  optionSelected: {
+    borderColor: "#6366F1",
+    backgroundColor: "#EEF2FF",
+  },
+  optionText: {
+    fontSize: 16,
+    color: "#1e293b",
+  },
+  button: {
+    backgroundColor: "#6366F1",
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  buttonDisabled: {
+    backgroundColor: "#94a3b8",
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#fff",
+  },
+  backButton: {
+    backgroundColor: "#64748b",
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  quizSection: {
+    backgroundColor: "#fef3c7",
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 24,
+  },
+  quizTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#92400E",
+    marginBottom: 12,
+  },
+  question: {
+    fontSize: 16,
+    color: "#78350F",
+    marginBottom: 16,
+  },
+});
+
+interface CourseLessonScreenProps {
+  courseId: string;
+  lessonIndex: number;
+  onBack: () => void;
+  onComplete: () => void;
+}
+
+export default function CourseLessonScreen({
+  courseId,
+  lessonIndex,
+  onBack,
+  onComplete,
+}: CourseLessonScreenProps) {
+  // Use refs to completely bypass React state persistence
+  const selectedAnswerRef = useRef<number | null>(null);
+  const showQuizRef = useRef(false);
+  const quizCompletedRef = useRef(false);
+  const quizSelectedAnswersRef = useRef<number[]>([]); // Separate state for quiz answers
+
+  const [, forceUpdate] = useState({}); // Force re-render when state changes
+
+  const course = courseCatalog.find((c) => c.id === courseId);
+  if (!course || !course.lessons[lessonIndex]) {
+    return (
+      <View style={styles.container}>
+        <Text>Lesson not found</Text>
+        <TouchableOpacity style={styles.backButton} onPress={onBack}>
+          <Text style={styles.buttonText}>← Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const lesson = course.lessons[lessonIndex];
+
+  // Force complete state reset using refs (bypasses React state persistence)
+  useEffect(() => {
+    console.log("=== REF-BASED RESET FOR LESSON ===", {
+      courseId,
+      lessonIndex,
+    });
+
+    // Reset all refs immediately
+    selectedAnswerRef.current = null;
+    showQuizRef.current = false;
+    quizCompletedRef.current = false;
+    quizSelectedAnswersRef.current = []; // Reset quiz answers
+
+    // Force re-render
+    forceUpdate({});
+
+    // Additional delayed reset
+    setTimeout(() => {
+      selectedAnswerRef.current = null;
+      showQuizRef.current = false;
+      quizCompletedRef.current = false;
+      quizSelectedAnswersRef.current = []; // Reset quiz answers again
+      forceUpdate({});
+      console.log("=== DELAYED REF RESET COMPLETE ===");
+    }, 100);
+  }, [courseId, lessonIndex]);
+
+  // Helper functions to get current values
+  const getSelectedAnswer = () => selectedAnswerRef.current;
+  const getShowQuiz = () => showQuizRef.current;
+  const getQuizCompleted = () => quizCompletedRef.current;
+  const getQuizSelectedAnswers = () => quizSelectedAnswersRef.current;
+
+  // Helper function to set selected answer for exercise
+  const handleExerciseSelect = (index: number) => {
+    selectedAnswerRef.current = index;
+    forceUpdate({});
+  };
+
+  const handleExerciseSubmit = () => {
+    if (getSelectedAnswer() !== null) {
+      const isCorrect = getSelectedAnswer() === lesson.exercise.correctIndex;
+
+      if (isCorrect) {
+        Alert.alert("Correct! 🎉", "Great job! You got it right!");
+      } else {
+        Alert.alert(
+          "Thanks for your response!",
+          "Let's continue to the quiz section.",
+        );
+      }
+
+      // Always show quiz regardless of answer
+      showQuizRef.current = true;
+      forceUpdate({});
+    } else {
+      // If no answer selected, just show quiz
+      showQuizRef.current = true;
+      forceUpdate({});
+    }
+  };
+
+  // Helper function to handle quiz answer selection
+  const handleQuizSelect = (questionIndex: number, answerIndex: number) => {
+    console.log("Quiz answer selected", {
+      questionIndex,
+      answerIndex,
+      currentSelected: getQuizSelectedAnswers(),
+    });
+
+    const question = lesson.quiz ? lesson.quiz[questionIndex] : null;
+    if (!question) return;
+
+    const isCorrect = answerIndex === question.correctIndex;
+
+    // Show feedback but DO NOT auto-advance to next lesson
+    if (isCorrect) {
+      Alert.alert("Correct! 🎉", question.explanation || "Great job!");
+    } else {
+      Alert.alert(
+        "Not quite",
+        question.explanation || "Thanks for your response!"
+      );
+    }
+
+    // Only update the selected answer, do NOT advance to next lesson
+    const currentAnswers = getQuizSelectedAnswers();
+        question.explanation || "Thanks for your response!",
+      );
+    }
+
+    // Only update the selected answer, do NOT advance to next lesson
+    const currentAnswers = getQuizSelectedAnswers();
+    currentAnswers[questionIndex] = answerIndex;
+    quizSelectedAnswersRef.current = currentAnswers;
+    forceUpdate({});
+  };
+
+  const handleQuizSubmit = () => {
+    if (getQuizSelectedAnswers().length === randomizedQuiz.length) {
+      // All questions answered - proceed to next lesson
+      quizCompletedRef.current = true;
+      Alert.alert(
+        "Quiz Complete! 🎊",
+        "Great work! Moving to the next lesson.",
+        [
+          {
+            text: "Continue",
+            onPress: () => onComplete(),
+          },
+        ],
+      );
+    } else {
+      Alert.alert(
+        "Please answer all Questions",
+        "Please answer all questions before submitting",
+      );
+    }
+  };
+
+  // Helper function to randomize quiz answers while preserving correct answer
+  const randomizeQuiz = (quiz: any[]) => {
+    return quiz.map((question) => {
+      if (!question.options || question.correctIndex === undefined)
+        return question;
+
+      // Create array of option indices
+      const indices = question.options.map((_: any, index: number) => index);
+
+      // Shuffle indices using Fisher-Yates algorithm
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+
+      // Find new position of correct answer
+      const newCorrectIndex = indices.indexOf(question.correctIndex);
+
+      // Reorder options according to shuffled indices
+      const shuffledOptions = indices.map((index) => question.options[index]);
+
+      return {
+        ...question,
+        options: shuffledOptions,
+        correctIndex: newCorrectIndex,
+      };
+    });
+  };
+
+  // Get randomized quiz for current lesson
+  const randomizedQuiz = lesson.quiz ? randomizeQuiz(lesson.quiz) : [];
+
+  // Helper function to convert markdown to plain text for display
+  const formatContent = (content: string) => {
+    return content
+      .replace(/## (.*)/g, "\n\n$1\n") // Convert ## headers to plain text with spacing
+      .replace(/### (.*)/g, "\n\n$1\n") // Convert ### headers
+      .replace(/^- (.*)/gm, "• $1") // Convert bullet points
+      .replace(/\*\*(.*?)\*\*/g, "$1") // Remove bold formatting
+      .replace(/\*(.*?)\*/g, "$1") // Remove italic formatting
+      .replace(/`([^`]+)`/g, "$1") // Remove code formatting
+      .replace(/\n\n+/g, "\n\n") // Clean up extra newlines
+      .trim();
+  };
+
+  return (
+          </Text>
+          {question.options.map((option, oIndex) => (
+            <TouchableOpacity
+              key={oIndex}
+              style={[
+                styles.option,
+                getQuizSelectedAnswers()[qIndex] === oIndex ? styles.optionSelected : null,
+              ]}
+              onPress={() => handleQuizSelect(qIndex, oIndex)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.optionText}>{option}</Text>
+            </TouchableOpacity>
+          ))}
+          >
+            <Text style={styles.buttonText}>Submit Exercise</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+          {lesson.exercise.options?.map((option, index) => (
+            <TouchableOpacity
+              key={index}
+              style={[
+                styles.option,
+                getSelectedAnswer() === index ? styles.optionSelected : null,
+              ]}
+              onPress={() => handleExerciseSelect(index)}
+              disabled={false}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.optionText}>{option}</Text>
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity
+            style={[
+              styles.button,
+              getSelectedAnswer() === null ? styles.buttonDisabled : null,
+            ]}
+            onPress={handleExerciseSubmit}
+            disabled={getSelectedAnswer() === null}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.buttonText}>Submit Exercise</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {getShowQuiz() && randomizedQuiz && (
+        <View style={styles.quizSection}>
+          <Text style={styles.quizTitle}>🧩 Quick Quiz</Text>
+          {randomizedQuiz.map((question, qIndex) => (
+            <View key={question.id} style={{ marginBottom: 24 }}>
+              <Text style={styles.question}>
+                {qIndex + 1}. {question.question}
+              </Text>
+              {question.options.map((option, oIndex) => (
+                <TouchableOpacity
+                  key={oIndex}
+                  style={[
+                    styles.option,
+                    getQuizSelectedAnswers()[qIndex] === oIndex
+                      ? styles.optionSelected
+}
+
+};
+
+// Helper function to handle quiz answer selection
+const handleQuizSelect = (questionIndex: number, answerIndex: number) => {
+const currentAnswers = getQuizSelectedAnswers();
+currentAnswers[questionIndex] = answerIndex;
+quizSelectedAnswersRef.current = currentAnswers;
+forceUpdate({});
+};
+
+const handleQuizAnswer = (questionIndex: number, answerIndex: number) => {
+console.log("Quiz answer selected", {
+questionIndex,
+answerIndex,
+currentSelected: getQuizSelectedAnswers(),
+});
+
+const question = randomizedQuiz[questionIndex];
+
+// Show feedback but DO NOT auto-advance
+if (question.correctIndex === answerIndex) {
+Alert.alert("Correct! 🎉", question.explanation || "Great job!");
+} else {
+Alert.alert(
+"Not quite",
+question.explanation || "Thanks for your response!",
+);
+}
+
+// Only update the selected answer, do NOT advance
+const currentAnswers = getQuizSelectedAnswers();
+currentAnswers[questionIndex] = answerIndex;
+quizSelectedAnswersRef.current = currentAnswers;
+forceUpdate({});
+};
+
+const handleQuizSubmit = () => {
+if (getQuizSelectedAnswers().length === randomizedQuiz.length) {
+// All questions answered - proceed to next lesson
+quizCompletedRef.current = true;
+Alert.alert(
+"Quiz Complete! 🎊",
+"Great work! Moving to the next lesson.",
+[
+{
+text: "Continue",
+onPress: () => onComplete(),
+},
+],
+);
+} else {
+Alert.alert(
+"Please answer all Questions",
+"Please answer all questions before submitting",
+);
+}
+};
+
+// Helper function to randomize quiz answers while preserving correct answer
+const randomizeQuiz = (quiz: any[]) => {
+return quiz.map((question) => {
+if (!question.options || question.correctIndex === undefined)
+return question;
+
+// Create array of option indices
+const indices = question.options.map((_: any, index: number) => index);
+
+// Shuffle indices using Fisher-Yates algorithm
+for (let i = indices.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[indices[i], indices[j]] = [indices[j], indices[i]];
+}
+
+// Find new position of correct answer
+const newCorrectIndex = indices.indexOf(question.correctIndex);
+
+// Reorder options according to shuffled indices
+const shuffledOptions = indices.map((index) => question.options[index]);
+
+return {
+...question,
+options: shuffledOptions,
+correctIndex: newCorrectIndex,
+};
+});
+};
+
+// Get randomized quiz for current lesson
+const randomizedQuiz = lesson.quiz ? randomizeQuiz(lesson.quiz) : [];
+
+// Helper function to convert markdown to plain text for display
+const formatContent = (content: string) => {
+return content
+.replace(/## (.*)/g, "\n\n$1\n") // Convert ## headers to plain text with spacing
+.replace(/### (.*)/g, "\n\n$1\n") // Convert ### headers
+.replace(/^- (.*)/gm, "• $1") // Convert bullet points
+.replace(/\*\*(.*?)\*\*/g, "$1") // Remove bold formatting
+.replace(/\*(.*?)\*/g, "$1") // Remove italic formatting
+.replace(/`([^`]+)`/g, "$1") // Remove code formatting
+.replace(/\n\n+/g, "\n\n") // Clean up extra newlines
+.trim();
+};
+
+return (
+<ScrollView style={styles.container}>
+<Text style={styles.content}>{formatContent(lesson.content)}</Text>
+
+{!getShowQuiz() && lesson.exercise && (
+<View style={styles.exercise}>
+<Text style={styles.exerciseTitle}>
+📝 Exercise: {lesson.exercise.title}
+</Text>
+<Text style={styles.exerciseInstructions}>
+{lesson.exercise.instructions}
+</Text>
+
+{lesson.exercise.options?.map((option, index) => (
+<TouchableOpacity
+key={index}
+style={[
+styles.option,
+getSelectedAnswer() === index ? styles.optionSelected : null,
+]}
+onPress={() => handleExerciseSelect(index)}
+disabled={false}
+activeOpacity={0.8}
+>
+<Text style={styles.optionText}>{option}</Text>
+</TouchableOpacity>
+))}
+<TouchableOpacity
+style={[
+styles.button,
+getSelectedAnswer() === null ? styles.buttonDisabled : null,
+]}
+onPress={handleExerciseSubmit}
+disabled={getSelectedAnswer() === null}
+activeOpacity={0.8}
+>
+<Text style={styles.buttonText}>Submit Exercise</Text>
+</TouchableOpacity>
+</View>
+)}
+
+{lesson.exercise.options?.map((option, index) => (
+<TouchableOpacity
+key={index}
+style={[
+styles.option,
+getSelectedAnswer() === index ? styles.optionSelected : null,
+]}
+onPress={() => handleExerciseSelect(index)}
+disabled={false}
+activeOpacity={0.8}
+>
+<Text style={styles.optionText}>{option}</Text>
+</TouchableOpacity>
+))}
+<TouchableOpacity
+style={[
+styles.button,
+getSelectedAnswer() === null ? styles.buttonDisabled : null,
+]}
+onPress={handleExerciseSubmit}
+disabled={getSelectedAnswer() === null}
+activeOpacity={0.8}
+>
+<Text style={styles.buttonText}>Submit Exercise</Text>
+</TouchableOpacity>
+</View>
+)}
+
+{getShowQuiz() && randomizedQuiz && (
+<View style={styles.quizSection}>
+<Text style={styles.quizTitle}>🧩 Quick Quiz</Text>
+{randomizedQuiz.map((question, qIndex) => (
+<View key={question.id} style={{ marginBottom: 24 }}>
+<Text style={styles.question}>
+{qIndex + 1}. {question.question}
+</Text>
+{question.options.map((option, oIndex) => (
+<TouchableOpacity
+key={oIndex}
+style={[
+styles.option,
+getQuizSelectedAnswers()[qIndex] === oIndex
+? styles.optionSelected
+: null,
+]}
+onPress={() => handleQuizSelect(qIndex, oIndex)}
+activeOpacity={0.8}
+>
+<Text style={styles.optionText}>{option}</Text>
+</TouchableOpacity>
+))}
+</View>
+))}
+</View>
+)}
+
+{getQuizCompleted() && (
+<TouchableOpacity
+style={styles.button}
+onPress={onComplete}
+activeOpacity={0.8}
+>
+<Text style={styles.buttonText}>Complete Lesson →</Text>
+</TouchableOpacity>
+)}
+
+<TouchableOpacity
+style={styles.backButton}
+onPress={onBack}
+activeOpacity={0.8}
+>
+<Text style={styles.buttonText}>← Back to Lessons</Text>
+</TouchableOpacity>
+</ScrollView>
+);
+}

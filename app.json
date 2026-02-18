@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "CodeKid",
+    "slug": "codekid",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "codekid",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#6366F1"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.codekid.app"
+    },
+    "android": {
+      "backgroundColor": "#6366F1",
+      "package": "com.codekid.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "description": "CodeKid - Learn web development step-by-step with interactive lessons and quizzes",
+      "themeColor": "#6366F1",
+      "backgroundColor": "#ffffff",
+      "lang": "en"
+    },
+    "plugins": ["expo-asset"]
+  }
+}
